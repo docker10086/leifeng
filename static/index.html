@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>模拟雷锋排行榜</title><link rel="stylesheet" href="/static/style.css?v=live1">
+<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>模拟雷锋排行榜</title><link rel="stylesheet" href="/static/style.css?v=55cde09c7096">
 <style>nav{gap:clamp(6px,1.5vw,25px);flex-wrap:wrap}nav button{white-space:nowrap}@media(max-width:480px){nav button{padding:8px 4px;font-size:14px}}@media(min-width:901px) and (max-width:1150px){nav button{font-size:16px;padding:10px 5px}}</style><div id="app" v-cloak>
 <header><div class="wrap flex"><div class="brand"><span>★</span><div>模拟雷锋排行榜<small>本想准点下班走，奈何榜首在招手</small></div></div>
 <nav v-if="s"><button class="current" @click="modal=''">首页</button><button @click="records()">我的记录</button><button :disabled="busy" @click="issue()">生成邀请码</button><button v-if="s.admin" @click="manage">统计管理</button></nav>
