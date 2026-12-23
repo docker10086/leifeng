@@ -6,11 +6,13 @@ with tempfile.TemporaryDirectory() as tmp:
  os.environ['FAKE']=tmp+'/fake'
  proc=subprocess.Popen(['venv/bin/python','-c',"import app,uvicorn,os;app.now=lambda:app.stamp(app.datetime.fromisoformat(open(os.environ['FAKE']).read()));uvicorn.run(app.app,port=18092,access_log=False)"])
  try:
+  for _ in range(100):
+   if os.path.exists(tmp+'/initial-password'):break
+   time.sleep(0.05)
   with sync_playwright() as p:
    browser=p.chromium.launch(executable_path='/usr/lib64/chromium-browser/headless_shell',args=['--no-sandbox','--disable-gpu'])
    page=browser.new_page(ignore_https_errors=True,viewport={'width':1400,'height':940})
    page.on('pageerror',lambda e:print('ERROR',e))
-   page.on('dialog',lambda d:(print(d.message),d.dismiss()))
    page.set_default_timeout(4500)
    def click(x):page.get_by_text(x,exact=True).first.click()
    def login(n,pw):
@@ -48,6 +50,7 @@ with tempfile.TemporaryDirectory() as tmp:
     r=page.request.post('http://127.0.0.1:18092/api/'+op,data=d,headers={'X-LF':'1','Cookie':'lf='+next(x['value'] for x in page.context.cookies() if x['name']=='lf')})
     print(op,r.status,'');return r.status,r.json() if op!='excel' else len(r.body())
    assert api('manage')[0]==403
+   assert api('delete-user',dict(uid=1,confirm='admin'))[0]==403
    assert api('revoke',{'id':2})[0]==403
    click('生成邀请码')
    membercode=page.locator('.dialog code').inner_text()
@@ -110,7 +113,13 @@ with tempfile.TemporaryDirectory() as tmp:
    v=api('issue')[1]
    admin=api('manage')[1]
    assert 'invites' not in admin and v['code'] not in str(admin)
-   assert api('revoke',dict(id=v['id']))[0]==200
+   page.reload()
+   assert any(l.get('revokeId')==v['id'] for l in admin['logs'])
+   click('邀请码与用户管理')
+   page.once('dialog',lambda d:d.accept())
+   page.get_by_text('撤销',exact=True).first.click()
+   page.get_by_text('撤销',exact=True).first.wait_for(state='detached')
+   click('×')
    assert api('register',dict(name='revoked',password='12345678',invite=v['code']))[0]==400
    span=dict(a=s['start']+60,b=s['start']+3600)
    assert api('stats',span)[1][0]['total']==3540
@@ -121,6 +130,22 @@ with tempfile.TemporaryDirectory() as tmp:
    page.screenshot(path=tmp+"/test.png")
    page.set_viewport_size({'width':390,'height':844})
    assert page.evaluate('document.documentElement.scrollWidth')==390
+   assert api('delete-user',dict(uid=1,confirm='admin'))[0]==400
+   assert api('delete-user',dict(uid=2,confirm='wrong'))[0]==400
+   page.set_viewport_size({'width':1200,'height':900})
+   click('邀请码与用户管理')
+   row=page.locator('.dialog .line').filter(has_text='测试员')
+   assert not page.locator('.dialog .line').filter(has_text='admin').get_by_text('删除用户').count()
+   page.once('dialog',lambda d:d.dismiss())
+   row.get_by_text('删除用户').click()
+   assert row.count()==1
+   page.once('dialog',lambda d:d.accept('测试员'))
+   row.get_by_text('删除用户').click()
+   row.wait_for(state='detached')
+   assert '#' not in page.locator('.dialog').inner_text()
+   assert '删除用户 测试员' in page.locator('.dialog').inner_text()
+   assert not api('state')[1]['boards']['day']['rows']
+   assert api('login',dict(name='测试员',password='12345678'))[0]==400
    print('PASS')
  finally:
   proc.terminate()

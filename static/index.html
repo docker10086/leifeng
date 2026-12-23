@@ -35,13 +35,13 @@
 <footer>加班千万条，健康第一条。计时忘记关，榜首笑开颜。</footer></template></main>
 <div class="shade" v-if="modal&&s" @click.self="modal=''"><section class="card dialog"><h2>{{modal}}<button @click="modal=''">×</button></h2>
 <template v-if="modal=='邀请码已生成' && fresh">
-<p>邀请码 #{{fresh.id}} 仅显示这一次，请在关闭前复制。</p>
+<p>邀请码仅显示这一次，请在关闭前复制。</p>
 <div class="line"><code style="user-select:all;font-size:17px">{{fresh.code}}</code><button class="red" @click="copyInvite(fresh.code)">复制</button></div>
 <button @click="closeInvite()">关闭并返回</button></template>
 <template v-else-if="modal=='个人设置'"><p>更换头像</p><input type="file" accept="image/jpeg,image/png,image/webp" @change="upload"><form @submit.prevent="change"><input type="password" required placeholder="原密码" v-model="old"><input required type="password" minlength="8" placeholder="新密码（至少 8 位）" v-model="password"><button class="border">修改密码</button></form><button @click="logout">退出登录</button></template>
 <template v-else-if="modal=='统计管理'"><button v-if="s.boards.custom" @click="act('remove')">撤下自定义榜</button><div class="line"><h3>一次性邀请码</h3><button class="red" :disabled="busy" @click="issue()">生成邀请码</button></div>
-<p>每人一码，仅生成时显示，注册成功后失效。<button @click="revokeById">按编号撤销</button></p>
-<h3>用户管理</h3><div v-for="u in management.users" class="line"><b>#{{u.id}} {{u.name}}</b><button @click="records(u)">查看与修改记录</button><button v-if="!u.admin" @click="toggle(u)">{{u.disabled?'启用':'停用'}}</button></div><h3>最近操作</h3><p v-for="l in management.logs">{{date(l.t)}} {{l.actor}} · {{l.event}}</p></template>
+<p>每人一码，仅生成时显示，注册成功后失效。</p>
+<h3>用户管理</h3><div v-for="u in management.users" :key="u.id" class="line"><b>{{u.name}}</b><button @click="records(u)">查看与修改记录</button><button v-if="!u.admin" @click="toggle(u)">{{u.disabled?'启用':'停用'}}</button><button v-if="!u.admin && u.id!==s.id" class="border" :disabled="busy" @click="deleteUser(u)">删除用户</button></div><h3>最近操作</h3><p v-for="l in management.logs">{{date(l.t)}} {{l.actor}} · {{l.event}} <button v-if="l.revokeId" @click="revokeInvite(l)">撤销</button></p></template>
 <template v-else><button v-if="target.id!==s.id" @click="manage">返回用户管理</button><h3>累计 {{duration(list.reduce((v,r)=>v+(r.b||t)-r.a,0))}}</h3><p v-if="!list.length">还没有计时记录</p><div v-for="r in list"><div class="line">{{date(r.a)}} → {{r.b?date(r.b):'计时中'}}<b>{{duration((r.b||t)-r.a)}}</b><button @click="edit={id:r.id,a:field(r.a),b:field(r.b||t)}">修改时间</button></div><form v-if="edit.id==r.id" @submit.prevent="save"><label>开始 <input required type="datetime-local" step="1" v-model="edit.a"></label><label>结束 <input required type="datetime-local" step="1" v-model="edit.b"></label><button class="red">{{r.b?'保存修改':'保存并结束计时'}}</button></form></div></template>
 </section></div><div class="toast" v-if="msg">{{msg}}</div></div>
-<script src="/static/vue.js"></script><script src="/static/main.js?v=member5"></script></html>
+<script src="/static/vue.js"></script><script src="/static/main.js?v=plain7"></script></html>

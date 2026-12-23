@@ -43,16 +43,30 @@ async function issue(){
   if(v?.code&&s.value&&modal.value===origin){fromManage=origin==='统计管理';fresh.value=v;modal.value='邀请码已生成'}
  }finally{busy.value=false}
 }
-async function revokeById(){
- const value=prompt('请输入邀请码编号，可在最近操作中查看')
- if(!value)return
- if(!/^[1-9][0-9]*$/.test(value))return tip('请输入数字编号')
- if(confirm('确认撤销邀请码 #'+value+'？')&&await api('revoke',{id:Number(value)})){await manage();tip('已撤销')}
+async function revokeInvite(log){
+ if(!confirm('确认撤销 '+log.actor+' 于 '+date(log.t)+' 生成的邀请码？'))return
+ if(await api('revoke',{id:log.revokeId}))tip('已撤销')
+ if(s.value?.admin)await manage()
 }
 async function copyInvite(code){
  try{await navigator.clipboard.writeText(code);tip('邀请码已复制')}catch{tip('请选中邀请码手动复制')}
 }
 async function manage(){const v=await api('manage');if(v){management.value=v;modal.value='统计管理'}}
+async function deleteUser(u){
+ if(busy.value||!s.value?.admin||u.admin||u.id===s.value.id)return
+ const name=prompt('永久删除 '+u.name+' 的账号、头像和全部计时记录？\n排行榜将重新计算，该用户发出的未用邀请码将失效。此操作无法撤销。\n请输入用户名「'+u.name+'」确认删除。')
+ if(name===null)return
+ if(name!==u.name)return tip('用户名不匹配，已取消删除')
+ busy.value=true
+ try{
+  if(await act('delete-user',{uid:u.id,confirm:name})){
+   result.value=null
+   list.value=[]
+   await manage()
+   tip('用户已删除')
+  }
+ }finally{busy.value=false}
+}
 async function toggle(u){if(confirm('确认切换 '+u.name+' 的账号状态？')&&await act('toggle',{uid:u.id}))manage()}
 async function change(){if(await api('password',{old:old.value,password:password.value})){password.value=old.value='';tip('密码已修改')}}
 function upload(e){const file=e.target.files[0];if(!file)return;if(file.size>2000000)return tip('头像不能超过 2 MB');const reader=new FileReader();reader.onload=async()=>{if(await act('avatar',{data:reader.result.split(',')[1]})){version.value=Date.now();tip('头像已更新')}};reader.readAsDataURL(file)}
@@ -84,7 +98,7 @@ const live=computed(()=>{
 })
 function poll(){refresh().catch(()=>tip('连接异常，正在重试'))}
 poll();setInterval(()=>{if(s.value)t.value=Math.floor((Date.now()+offset)/1000)},1000);setInterval(()=>{if(s.value&&!document.hidden)poll()},5000);window.addEventListener('focus',poll)
-return {closeInvite,fresh,revokeById,busy,issue,copyInvite,invite,live,s,t,ready,reg,name,password,old,modal,msg,target,edit,list,management,result,from,to,version,keys,rows,label,titles:{day:'昨日雷锋排行榜',month:'上月雷锋排行榜',custom:'自定义排行榜'},duration,date,field,login,logout,act,records,save,manage,toggle,change,upload,stats,post,download}
+return {closeInvite,fresh,revokeInvite,busy,issue,copyInvite,invite,live,s,t,ready,reg,name,password,old,modal,msg,target,edit,list,management,result,from,to,version,keys,rows,label,titles:{day:'昨日雷锋排行榜',month:'上月雷锋排行榜',custom:'自定义排行榜'},duration,date,field,login,logout,act,records,save,manage,toggle,deleteUser,change,upload,stats,post,download}
 }})
 app.component('portrait',{props:['u'],template:'<img class="avatar" v-if="u.pic" :src="url"><span class="avatar" v-else>{{u.name[0]}}</span>',computed:{url(){return '/avatar/'+this.u.id+'?v='+this.$root.version}}})
 app.config.errorHandler=e=>{console.error(e);alert('请求异常，请刷新后重试')}

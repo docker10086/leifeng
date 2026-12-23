@@ -1,3 +1,4 @@
+import re
 import os,secrets,sqlite3,hashlib,hmac,time,threading,json,base64,io,traceback
 from datetime import datetime,timedelta
 from contextlib import contextmanager
@@ -208,16 +209,47 @@ def api(op:str,d:dict,request:Request,response:Response):
             check(u['admin'],'仅管理员可操作',403)
             if op=='manage':
                 response.headers['Cache-Control']='no-store'
-                return dict(users=[dict(i) for i in q('select id,name,disabled,admin from users')],logs=[dict(i) for i in q('select * from audit order by rowid desc limit 100')])
+                users=[dict(i) for i in q('select id,name,disabled,admin from users where name is not null')]
+                names={i['id']:i['name'] for i in users}
+                active={f"生成邀请码 #{r['id']}":r['id'] for r in q('select id from invites where closed is null')}
+                logs=[]
+                for row in q('select * from audit order by rowid desc'):
+                    item=dict(row)
+                    event=item['event']
+                    if event in active:
+                        item['revokeId']=active.pop(event)
+                    elif len(logs)>=100:
+                        if not active: break
+                        continue
+                    event=re.sub(r'^删除用户 #\d+ ', '删除用户 ',event)
+                    event=re.sub(r'^记录 #\d+ 用户 #(\d+) 从 ',lambda m:'修改 '+names.get(int(m[1]),'已删除用户')+' 的计时记录，从 ',event)
+                    event=re.sub(r'^切换用户 #(\d+) ',lambda m:'切换 '+names.get(int(m[1]),'已删除用户')+' 的',event)
+                    item['event']=re.sub(r'邀请码 #\d+', '邀请码',event)
+                    logs.append(item)
+                return dict(users=users,logs=logs)
             if op=='revoke': 
                 iid=d.get('id')
                 check(type(iid)==int and q('update invites set closed=?,code=null where id=? and closed is null',(t,iid)).rowcount,'邀请码已失效')
                 audit(f'撤销邀请码 #{iid}')
                 return True
-            if op=='toggle': 
+            if op=='delete-user':
+                target=d.get('uid')
+                check(type(target)==int and target!=uid,'不能删除自己的账号')
+                victim=q('select name,admin from users where id=?',(target,)).fetchone()
+                check(victim and victim['name'] and not victim['admin'],'用户不存在或为管理员')
+                check(d.get('confirm')==victim['name'],'确认姓名不匹配')
+                check(not q('select 1 from work where uid=? and b is null',(target,)).fetchone(),'该用户正在计时，请先结束或修正记录')
+                q('delete from sessions where uid=?',(target,))
+                q('update invites set code=null,closed=? where issuer=? and closed is null',(t,target))
+                count=q('delete from work where uid=?',(target,)).rowcount
+                # Reserve this ID so old invitations and admin actions cannot affect a new account.
+                q('update users set name=null,s=null,p=null,avatar=null,disabled=1 where id=?',(target,))
+                audit(f"删除用户 #{target} {victim['name']}，清除 {count} 条计时记录")
+                return True
+            if op=='toggle':
                 target=d.get('uid')
                 check(not q('select id from work where uid=? and b is null',(target,)).fetchone(),'请先修正正在计时的记录')
-                check(q('update users set disabled=1-disabled where id=? and admin=0',(target,)).rowcount,'无法操作')
+                check(q('update users set disabled=1-disabled where id=? and admin=0 and name is not null',(target,)).rowcount,'无法操作')
                 q('delete from sessions where uid=?',(target,))
                 audit(f'切换用户 #{target} 启用状态')
             elif op=='remove':
