@@ -1,0 +1,24 @@
+#!/usr/bin/python3
+from pathlib import Path
+import sqlite3,datetime,os,time
+os.umask(0o077)
+base=Path('/var/backups/leifeng')
+day=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).date()
+temp=base/'pending.sqlite'
+target=base/f'{day}.sqlite'
+src=sqlite3.connect('file:/usr/local/leifeng/data/site.db?mode=ro',uri=True)
+dst=sqlite3.connect(temp)
+src.backup(dst)
+with dst:
+    dst.execute('pragma secure_delete=on')
+    dst.execute('delete from sessions')
+if dst.execute('pragma integrity_check').fetchall()!=[('ok',)]:
+    raise RuntimeError('backup integrity failure')
+if not dst.execute('select count(*) from users where admin=1').fetchone()[0]:
+    raise RuntimeError('missing admin')
+dst.close()
+src.close()
+temp.replace(target)
+for f in base.glob('????-??-??.sqlite'):
+    if time.time()-f.stat().st_mtime>30*86400: f.unlink()
+print(target)
