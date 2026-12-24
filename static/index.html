@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>模拟雷锋排行榜</title><link rel="stylesheet" href="/static/style.css?v=month1">
+<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>模拟雷锋排行榜</title><link rel="stylesheet" href="/static/style.css?v=crown1">
 <style>nav{gap:clamp(6px,1.5vw,25px);flex-wrap:wrap}nav button{white-space:nowrap}@media(max-width:480px){nav button{padding:8px 4px;font-size:14px}}@media(min-width:901px) and (max-width:1150px){nav button{font-size:16px;padding:10px 5px}}</style><div id="app" v-cloak>
 <header><div class="wrap flex"><div class="brand"><span>★</span><div>模拟雷锋排行榜<small>本想准点下班走，奈何榜首在招手</small></div></div>
 <nav v-if="s"><button class="current" @click="modal=''">首页</button><button @click="records()">我的记录</button><button :disabled="busy" @click="issue()">生成邀请码</button><button v-if="s.admin" @click="manage">统计管理</button></nav>
@@ -16,7 +16,7 @@
 <h2><svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 2h14v2h4v3q0 6-6 7-1 2-4 3v3h4v2H7v-2h4v-3q-3-1-4-3-6-1-6-7V4h4zm0 4H3q0 5 3 5zm14 0-1 5q3 0 3-5z"/></svg>{{titles[k]}}<small>{{label(k)}}</small></h2>
 <div class="row heading"><span>排名</span><span>姓名</span><span>时长</span></div>
 <div class="row" v-for="(r,i) in rows(k)" :key="r.id">
-<span class="num">{{i+1}}</span><div class="person"><portrait :u="r"></portrait><div>{{r.name}} <em v-if="!i&&k!='custom'"><i></i>{{k=='day'?'昨日':'上月'}}雷锋</em><small v-if="r.live&&k=='day'">雷锋同志辛苦了</small></div></div>
+<span class="num"><svg v-if="i===0" class="crown" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 24"><defs><linearGradient :id="'gold-'+k" x2="0" y2="1"><stop stop-color="#fff9ab"/><stop offset=".6" stop-color="#ffcf31"/><stop offset="1" stop-color="#ed8906"/></linearGradient></defs><g stroke="#c97703" stroke-width="1.4" stroke-linejoin="round" :fill="'url(#gold-'+k+')'"><path d="M3 6l10 6 7-9 7 9 10-6-4 14H7z"/><rect x="6" y="18" width="28" height="4" rx="2"/><circle cx="3" cy="6" r="2"/><circle cx="20" cy="3" r="2.2"/><circle cx="37" cy="6" r="2"/></g><path fill="#cf2513" d="M20 9l3 4-3 4-3-4z"/><path stroke="#fff3a9" d="M8 19.5h24"/></svg>{{i+1}}</span><div class="person"><portrait :u="r"></portrait><div>{{r.name}} <em v-if="!i&&k!='custom'"><i></i>{{k=='day'?'昨日':'上月'}}雷锋</em><small v-if="r.live&&k=='day'">雷锋同志辛苦了</small></div></div>
 <div class="hours">{{duration(r.total)}}<small v-if="r.live">● 计时中</small></div>
 <div v-if="s.admin" class="timer-tools"><button v-if="r.live" :disabled="busy" @click="stopUser(r)">结束计时</button><button @click="records(r,!!r.live,k)">修改时间</button></div></div>
 <div v-if="!s.boards[k].rows.length" class="empty">暂无计时记录</div>

@@ -24,3 +24,6 @@
 .monthly-row small{color:#148348}
 @media(max-width:1100px){.month-link span{max-width:5em}.month-link{font-size:12px}.timer-tools button{font-size:12px;padding:4px 6px}}
 @media(max-width:520px){.metrics .best{padding:8px}.metrics .best svg{display:none}.month-link span{max-width:5.5em}.metrics .best b{font-size:16px}.monthly-row{gap:6px}}
+
+.row:nth-child(3) .num{position:relative;transform:translateY(.32em)}
+.num .crown{position:absolute;left:50%;transform:translateX(-50%);bottom:96%;width:1.45em;height:.87em;pointer-events:none}

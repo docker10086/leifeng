@@ -107,6 +107,13 @@ with tempfile.TemporaryDirectory() as tmp:
    assert s['activity']['today']==s['activity']['mine']==0 and len(s['activity']['active'])==1
    page.reload()
    page.wait_for_selector('.crew')
+   for width in [1400,390]:
+    page.set_viewport_size({'width':width,'height':940})
+    for board in ['.day','.month']:
+     crown=page.locator(board+' .crown')
+     assert crown.count()==1 and crown.is_visible()
+     assert crown.evaluate('e=>{const b=e.getBoundingClientRect(),m=e.parentElement.getBoundingClientRect(),h=e.closest("section").querySelector(".heading span").getBoundingClientRect();return b.top>=h.bottom && b.bottom<m.top+m.height/3 && Math.abs(b.left+b.width/2-m.left-m.width/2)<1}')
+   print('crown PASS')
    assert '请注意身体' in page.inner_text('.crew')
    for k in ['day','month']:
     row=s['boards'][k]['rows'][0]
