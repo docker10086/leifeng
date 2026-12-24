@@ -94,13 +94,14 @@ def activity(q,t,uid):
     day=dt(t).replace(hour=0,minute=0,second=0,microsecond=0)
     month=stamp(day.replace(day=1))
     start=stamp(day)
-    active=[dict(row) for row in q('''select u.id,u.name,u.avatar is not null pic,w.a
+    active=[dict(row) for row in q('''select u.id,u.name,u.avatar is not null pic,w.a,w.id record_id
         from work w join users u on w.uid=u.id where w.b is null order by w.a,u.id''')]
-    totals=q('''select w.uid,u.name,sum(coalesce(w.b,?)-w.a) total,
+    totals=q('''select w.uid,u.name,u.avatar is not null pic,max(w.b is null) live,sum(coalesce(w.b,?)-w.a) total,
         sum(case when w.a>=? then coalesce(w.b,?)-w.a else 0 end) today
         from work w join users u on w.uid=u.id where w.a>=?
         group by w.uid order by total desc,w.uid''',(t,start,t,month)).fetchall()
     return dict(active=active,today=sum(r['today'] for r in totals),
+        monthly=[dict(id=r['uid'],name=r['name'],pic=r['pic'],live=r['live'],total=r['total']) for r in totals],
         leader=totals[0]['name'] if totals else None,
         mine=next((r['total'] for r in totals if r['uid']==uid),0),
         day=start,month=month)
@@ -187,6 +188,12 @@ def api(op:str,d:dict,request:Request,response:Response):
             q('insert into work(uid,a) values(?,?)',(uid,t))
         elif op=='stop':
             check(q('update work set b=? where uid=? and b is null',(t,uid)).rowcount,'当前未计时')
+        elif op=='admin-stop':
+            check(u['admin'],'仅管理员可操作',403)
+            w=q('select w.id,w.a,u.name from work w join users u on u.id=w.uid where w.id=? and w.uid=? and w.b is null',(d.get('record'),d.get('uid'))).fetchone()
+            check(w and w['a']==d.get('start'),'计时已变化，请刷新后重试')
+            q('update work set b=? where id=?',(t,w['id']))
+            audit(f"结束 {w['name']} 的计时，{dt(w['a'])} 至 {dt(t)}")
         elif op=='records':
             target=d.get('uid',uid)
             check(target==uid or u['admin'],'无权限',403)
@@ -194,6 +201,8 @@ def api(op:str,d:dict,request:Request,response:Response):
         elif op=='edit':
             w=q('select * from work where id=?',(d.get('id'),)).fetchone()
             check(w and (w['uid']==uid or u['admin']),'无权限',403)
+            if w['uid']!=uid or 'original' in d:
+                check(d.get('original')==[w['uid'],w['a'],w['b']],'记录已变化，请重新打开')
             a,b=d.get('a'),d.get('b')
             check(type(a)==type(b)==int and 0<a<b<=t and dt(a).hour>=18,'开始须在 18:00 后，结束须晚于开始且不超过当前时间')
             check(not q('select id from work where id<>? and uid=? and a<? and (b is null or b>?)',(w['id'],w['uid'],b,a)).fetchone(),'与其他记录重叠')

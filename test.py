@@ -93,7 +93,13 @@ with tempfile.TemporaryDirectory() as tmp:
    page.reload()
    page.wait_for_selector('.crew')
    assert '渐入佳境' in page.inner_text('.crew')
-   assert page.inner_text('.metrics').count('02:10:0')==2
+   assert page.inner_text('.metrics').count('02:10:0')==3
+   assert '测试员' in page.inner_text('.best')
+   assert not page.locator('.timer-tools').count()
+   assert api('admin-stop',dict(uid=2,record=1,start=0))[0]==403
+   page.locator('.month-link').click()
+   assert '测试员' in page.inner_text('.monthly-row')
+   click('×')
    jump('2026-12-01 02:59')
    assert not api('state')[1]['boards']['day']['rows']
    jump('2026-12-01 03:00')
@@ -105,7 +111,26 @@ with tempfile.TemporaryDirectory() as tmp:
    for k in ['day','month']:
     row=s['boards'][k]['rows'][0]
     assert row['live'] and row['total']==28800
-   assert api('stop')[0]==200
+   assert not s['activity']['monthly']
+   adminpage=browser.new_page()
+   adminpage.goto('http://127.0.0.1:18092')
+   adminpage.locator('input').first.fill('admin')
+   adminpage.locator('input').nth(1).fill(open(tmp+'/initial-password').read())
+   adminpage.locator('.login .red').click()
+   adminpage.locator('.day .timer-tools').get_by_text('修改时间').click()
+   adminpage.wait_for_selector('.dialog form')
+   adminpage.get_by_text('×',exact=True).click()
+   adminpage.once('dialog',lambda d:d.accept())
+   adminpage.locator('.crew').get_by_text('结束计时').click()
+   adminpage.wait_for_selector('.rest')
+   assert api('state')[1]['start'] is None
+   adminpage.locator('.day .timer-tools').get_by_text('修改时间').click()
+   adminpage.locator('.dialog form input').nth(1).fill('2026-12-01T02:50')
+   adminpage.get_by_text('保存修改').click()
+   adminpage.wait_for_selector('.dialog form',state='detached')
+   assert api('state')[1]['boards']['day']['rows'][0]['total']==28200
+   adminpage.close()
+   print('admin controls PASS')
    assert api('start')[0]==400
    assert api('edit',dict(id=1,a=s['start'],b=s['t']-900))[0]==200
    assert api('state')[1]['boards']['day']['rows'][0]['total']==27900

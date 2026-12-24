@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>模拟雷锋排行榜</title><link rel="stylesheet" href="/static/style.css?v=55cde09c7096">
+<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>模拟雷锋排行榜</title><link rel="stylesheet" href="/static/style.css?v=month1">
 <style>nav{gap:clamp(6px,1.5vw,25px);flex-wrap:wrap}nav button{white-space:nowrap}@media(max-width:480px){nav button{padding:8px 4px;font-size:14px}}@media(min-width:901px) and (max-width:1150px){nav button{font-size:16px;padding:10px 5px}}</style><div id="app" v-cloak>
 <header><div class="wrap flex"><div class="brand"><span>★</span><div>模拟雷锋排行榜<small>本想准点下班走，奈何榜首在招手</small></div></div>
 <nav v-if="s"><button class="current" @click="modal=''">首页</button><button @click="records()">我的记录</button><button :disabled="busy" @click="issue()">生成邀请码</button><button v-if="s.admin" @click="manage">统计管理</button></nav>
@@ -17,16 +17,17 @@
 <div class="row heading"><span>排名</span><span>姓名</span><span>时长</span></div>
 <div class="row" v-for="(r,i) in rows(k)" :key="r.id">
 <span class="num">{{i+1}}</span><div class="person"><portrait :u="r"></portrait><div>{{r.name}} <em v-if="!i&&k!='custom'"><i></i>{{k=='day'?'昨日':'上月'}}雷锋</em><small v-if="r.live&&k=='day'">雷锋同志辛苦了</small></div></div>
-<div class="hours">{{duration(r.total)}}<small v-if="r.live">● 计时中</small></div></div>
+<div class="hours">{{duration(r.total)}}<small v-if="r.live">● 计时中</small></div>
+<div v-if="s.admin" class="timer-tools"><button v-if="r.live" :disabled="busy" @click="stopUser(r)">结束计时</button><button @click="records(r,!!r.live,k)">修改时间</button></div></div>
 <div v-if="!s.boards[k].rows.length" class="empty">暂无计时记录</div>
 </section></div>
 <section class="card tonight" v-if="live">
 <h2><svg viewBox="0 0 24 24"><path fill="currentColor" d="M11 1a11 11 0 1 0 12 13A10 10 0 0 1 11 1M18 1l1.3 4L23 6l-3.7 1.2L18 11l-1.2-3.8L13 6l3.8-1z"/></svg>今晚谁还没走<small>● 实时更新</small></h2>
 <div class="metrics">
-<div v-for="m in live.metrics"><svg viewBox="0 0 24 24"><path :d="m[2]"/></svg><div>{{m[0]}}<b :title="m[1]">{{m[1]}}</b></div></div>
+<div v-for="(m,j) in live.metrics" :class="{best:j===2}"><svg viewBox="0 0 24 24"><path :d="m[2]"/></svg><div>{{m[0]}}<b :title="m[1]">{{m[1]}}</b><button v-if="j===2" class="month-link" @click="modal='本月时长排行榜'"><span v-if="live.monthly.length">{{live.monthly[0].name}}</span> 查看月榜 ›</button></div></div>
 </div>
 <div class="crew" v-if="live.people.length">
-<div v-for="p in live.people" :key="p.id"><portrait :u="p"></portrait><div><b>{{p.name}}</b><strong>{{duration(p.elapsed)}}</strong><small>{{p.title}}</small></div></div>
+<div v-for="p in live.people" :key="p.id"><portrait :u="p"></portrait><div><b>{{p.name}}</b><strong>{{duration(p.elapsed)}}</strong><small>{{p.title}}</small></div><div class="timer-tools" v-if="s.admin"><button :disabled="busy" @click="stopUser(p)">结束计时</button><button @click="records(p,true)">修改时间</button></div></div>
 </div>
 <div v-else class="rest"><img src="/static/wave.png" alt="雷锋挥手"><div>{{live.today?'今晚已收工，大家辛苦了！':'今日无人加班，看来大家都学会了准点下班。'}}</div></div>
 </section>
@@ -34,14 +35,19 @@
 <section v-if="result" class="card report"><h3>统计结果 · {{result.length}} 人 <button @click="download">导出 Excel</button> <button v-if="result.length" class="red" @click="post">张贴排行榜</button></h3><p>仅统计所选时段内的时长，结束时刻不计入。张贴后会更新首页的自定义榜。</p><div class="line" v-for="r in result">{{r.name}}<b>{{duration(r.total)}}</b></div></section>
 <footer>加班千万条，健康第一条。计时忘记关，榜首笑开颜。</footer></template></main>
 <div class="shade" v-if="modal&&s" @click.self="modal=''"><section class="card dialog"><h2>{{modal}}<button @click="modal=''">×</button></h2>
-<template v-if="modal=='邀请码已生成' && fresh">
+<template v-if="modal=='本月时长排行榜'">
+<p>按北京时间的开始日期归入本月，含正在计时的时长。</p>
+<p v-if="!live.monthly.length">本月暂无计时记录</p>
+<div class="line monthly-row" v-for="(r,i) in live.monthly" :key="r.id"><span>{{i+1}}</span><portrait :u="r"></portrait><b>{{r.name}}</b><small v-if="r.live">计时中</small><strong>{{duration(r.total)}}</strong></div>
+</template>
+<template v-else-if="modal=='邀请码已生成' && fresh">
 <p>邀请码仅显示这一次，请在关闭前复制。</p>
 <div class="line"><code style="user-select:all;font-size:17px">{{fresh.code}}</code><button class="red" @click="copyInvite(fresh.code)">复制</button></div>
 <button @click="closeInvite()">关闭并返回</button></template>
 <template v-else-if="modal=='个人设置'"><p>更换头像</p><input type="file" accept="image/jpeg,image/png,image/webp" @change="upload"><form @submit.prevent="change"><input type="password" required placeholder="原密码" v-model="old"><input required type="password" minlength="8" placeholder="新密码（至少 8 位）" v-model="password"><button class="border">修改密码</button></form><button @click="logout">退出登录</button></template>
 <template v-else-if="modal=='统计管理'"><button v-if="s.boards.custom" @click="act('remove')">撤下自定义榜</button><div class="line"><h3>一次性邀请码</h3><button class="red" :disabled="busy" @click="issue()">生成邀请码</button></div>
 <p>每人一码，仅生成时显示，注册成功后失效。</p>
-<h3>用户管理</h3><div v-for="u in management.users" :key="u.id" class="line"><b>{{u.name}}</b><button @click="records(u)">查看与修改记录</button><button v-if="!u.admin" @click="toggle(u)">{{u.disabled?'启用':'停用'}}</button><button v-if="!u.admin && u.id!==s.id" class="border" :disabled="busy" @click="deleteUser(u)">删除用户</button></div><h3>最近操作</h3><p v-for="l in management.logs">{{date(l.t)}} {{l.actor}} · {{l.event}} <button v-if="l.revokeId" @click="revokeInvite(l)">撤销</button></p></template>
-<template v-else><button v-if="target.id!==s.id" @click="manage">返回用户管理</button><h3>累计 {{duration(list.reduce((v,r)=>v+(r.b||t)-r.a,0))}}</h3><p v-if="!list.length">还没有计时记录</p><div v-for="r in list"><div class="line">{{date(r.a)}} → {{r.b?date(r.b):'计时中'}}<b>{{duration((r.b||t)-r.a)}}</b><button @click="edit={id:r.id,a:field(r.a),b:field(r.b||t)}">修改时间</button></div><form v-if="edit.id==r.id" @submit.prevent="save"><label>开始 <input required type="datetime-local" step="1" v-model="edit.a"></label><label>结束 <input required type="datetime-local" step="1" v-model="edit.b"></label><button class="red">{{r.b?'保存修改':'保存并结束计时'}}</button></form></div></template>
+<h3>用户管理</h3><div v-for="u in management.users" :key="u.id" class="line"><b>{{u.name}}</b><button v-if="live.people.some(p=>p.id===u.id)" :disabled="busy" @click="stopUser(u)">结束计时</button><button @click="records(u)">查看与修改记录</button><button v-if="!u.admin" @click="toggle(u)">{{u.disabled?'启用':'停用'}}</button><button v-if="!u.admin && u.id!==s.id" class="border" :disabled="busy" @click="deleteUser(u)">删除用户</button></div><h3>最近操作</h3><p v-for="l in management.logs">{{date(l.t)}} {{l.actor}} · {{l.event}} <button v-if="l.revokeId" @click="revokeInvite(l)">撤销</button></p></template>
+<template v-else><button v-if="target.id!==s.id" @click="manage">返回用户管理</button><h3>累计 {{duration(list.reduce((v,r)=>v+(r.b||t)-r.a,0))}}</h3><p v-if="!list.length">还没有计时记录</p><div v-for="r in list"><div class="line">{{date(r.a)}} → {{r.b?date(r.b):'计时中'}}<b>{{duration((r.b||t)-r.a)}}</b><button v-if="s.admin&&!r.b" :disabled="busy" @click="stopUser(target)">结束计时</button><button @click="beginEdit(r)">修改时间</button></div><form v-if="edit.id==r.id" @submit.prevent="save"><label>开始 <input required type="datetime-local" step="1" v-model="edit.a"></label><label>结束 <input required type="datetime-local" step="1" v-model="edit.b"></label><button class="red">{{r.b?'保存修改':'保存并结束计时'}}</button></form></div></template>
 </section></div><div class="toast" v-if="msg">{{msg}}</div></div>
-<script src="/static/vue.js"></script><script src="/static/main.js?v=plain7"></script></html>
+<script src="/static/vue.js"></script><script src="/static/main.js?v=month1"></script></html>
